@@ -6,7 +6,8 @@
     "test": "node --test test.mjs playlist-fallback.test.mjs stream-fallback.test.mjs auth.test.mjs auth-lifecycle.test.mjs auth-qq.test.mjs auth-wechat.test.mjs qr.test.mjs browse.test.mjs library.test.mjs qrc.test.mjs compat.test.mjs mobile-compat.test.mjs login-selection.test.mjs artwork.test.mjs",
     "check": "node --check index.js && node --check dist/index.js",
     "test:live": "node live.mjs",
-    "test:signed-in": "node live.mjs --signed-in"
+    "test:signed-in": "node live.mjs --signed-in",
+    "package:universal": "python3 scripts/package-universal.py"
   },
   "devDependencies": {
     "esbuild": "^0.28.2",
@@ -16,7 +17,7 @@
     "qrcode": "^1.5.4"
   },
   "name": "mygo-music-qqmusic",
-  "version": "0.3.12",
+  "version": "0.3.13",
   "license": "AGPL-3.0",
   "repository": {
     "type": "git",
