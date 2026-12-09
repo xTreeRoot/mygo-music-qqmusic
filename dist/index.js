@@ -14417,11 +14417,40 @@ function createLoginTask(message) {
   };
 }
 
+// video.js
+function createVideo({ rpc: rpc2, keepAlive, fail: fail2 }) {
+  return async function video2({ id, quality = "auto" }) {
+    if (typeof id !== "string" || !/^[a-zA-Z0-9]+$/.test(id)) fail2("unavailable", "\u5F53\u524D\u6B4C\u66F2\u6CA1\u6709\u53EF\u64AD\u653E\u7684 MV");
+    await keepAlive();
+    const detail = await rpc2("music.pf_song_detail_svr", "get_song_detail_yqq", { song_type: 0, song_mid: id, song_id: "0" });
+    const track = detail.track_info;
+    if (!track || (track.mid || track.songmid) !== id) fail2("unavailable", "Song details are unavailable");
+    const vid = track.mv?.vid;
+    if (typeof vid !== "string" || !/^[a-zA-Z0-9]+$/.test(vid)) fail2("unavailable", "\u5F53\u524D\u6B4C\u66F2\u6CA1\u6709\u53EF\u64AD\u653E\u7684 MV");
+    const data = await rpc2("gosrf.Stream.MvUrlProxy", "GetMvUrls", { vids: [vid], request_typet: 10001 });
+    const playableURL = (value) => {
+      if (typeof value !== "string" || /[\x00-\x20\x7f\\]/.test(value) || !/^https?:\/\/(?:mv|mv6)\.music\.tc\.qq\.com\//.test(value)) return false;
+      try {
+        const url2 = new URL(value);
+        return ["http:", "https:"].includes(url2.protocol) && !url2.username && !url2.password && ["mv.music.tc.qq.com", "mv6.music.tc.qq.com"].includes(url2.hostname);
+      } catch {
+        return false;
+      }
+    };
+    const variants = (data[vid]?.mp4 || []).filter((item) => item.code === 0 && item.format === 264).map((item) => ({ ...item, urls: [...new Set([...item.freeflow_url || [], ...item.url || [], ...item.comm_url || []].filter(playableURL).map((url2) => url2.replace(/^http:/, "https:")))] })).filter((item) => item.urls.length).sort((a, b) => a.filetype - b.filetype);
+    const chosen = quality === "standard" ? variants[0] : variants.at(-1);
+    if (!chosen) fail2("unavailable", "QQ Music did not provide a playable MV");
+    const [url, ...backupUrls] = chosen.urls;
+    return { url, backupUrls, type: "mp4", headers: { Referer: "https://y.qq.com/", "User-Agent": "Mozilla/5.0" } };
+  };
+}
+
 // index.js
 var API = "https://u.y.qq.com/cgi-bin/musicu.fcg";
 var headers = { "Content-Type": "application/json", "Referer": "https://y.qq.com/", "User-Agent": "Mozilla/5.0" };
 var pageSize = 20;
 var searchPages = /* @__PURE__ */ new Map();
+var video = createVideo({ rpc, keepAlive: qqKeepAlive, fail });
 function fail(code, message) {
   const error = new Error(message);
   error.code = code;
@@ -16229,5 +16258,6 @@ export {
   stationNext,
   stations,
   stream,
-  suggest
+  suggest,
+  video
 };

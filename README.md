@@ -1,6 +1,6 @@
 # QQ 音乐插件 · 山海 / MyGo
 
-**0.3.12**，同一份插件用于山海桌面、iOS 和 Android。最低宿主兼容版本为 **MyGo 0.1.20**；移动端需支持 JavaScript 插件的山海版本。纯 JavaScript 直接连接腾讯服务，无需 API 服务、Node 后台、ffmpeg 或 Google 服务。
+**0.3.14**，同一份插件用于山海桌面、iOS 和 Android。最低宿主兼容版本为 **MyGo 0.1.20**；移动端需支持 JavaScript 插件的山海版本。纯 JavaScript 直接连接腾讯服务，无需 API 服务、Node 后台、ffmpeg 或 Google 服务。
 
 本项目由 xTreeRoot 维护，基于 [Lorpaves/mygo-music-qqmusic 0.3.5](https://github.com/Lorpaves/mygo-music-qqmusic)，继续保留 Amamiya23 上游历史及 AGPL-3.0、第三方许可证。来源见 [NOTICE.md](NOTICE.md)。
 
@@ -12,7 +12,7 @@
 xTreeRoot/mygo-music-qqmusic
 ```
 
-也可以从 [最新 Release](https://github.com/xTreeRoot/mygo-music-qqmusic/releases/latest) 下载 `plugin.zip` 后导入。桌面、iOS、Android 使用同一个 ZIP，无需解压或安装 npm 依赖。按宿主提示允许清单中的腾讯 API、封面及音频域名。
+也可以从 [最新 Release](https://github.com/xTreeRoot/mygo-music-qqmusic/releases/latest) 下载 `plugin-universal.zip` 后导入。桌面、iOS、Android 使用同一个 ZIP，无需解压或安装 npm 依赖。按宿主提示允许清单中的腾讯 API、封面及音频域名。
 
 插件 ID 为 `qqmusic`。与其他相同 ID 的 QQ 音乐插件共用安装位置，覆盖前请核对来源。已有 Lorpaves 版本的本地会话沿用原存储键；本次更新不会主动删除它。
 
@@ -29,6 +29,10 @@ xTreeRoot/mygo-music-qqmusic
 取消登录会停止轮询、定时器和网络请求，并忽略迟到结果。退出仅停用本地会话，保留凭据与资料；再次登录先向腾讯验证已有会话，有效时直接恢复，确认失效后再提供新二维码。临时网络错误不会清空账号，也不会自动改成新扫码。
 
 账号数据通过 `host.storage` 保存在宿主管理的插件数据目录，属于本地明文数据，不使用系统钥匙串，不进入仓库或发行包。退出不会撤销腾讯服务端其他设备的会话。
+
+## 0.3.14 歌曲 MV
+
+普通歌曲进入视频模式时，通过歌曲详情关联官方 MV；保留歌曲原音，MV 画面静音并跟随歌曲进度。只返回可跨三端解码的 H.264 MP4；没有 MV 时返回不可用。签名播放地址每次重新解析。
 
 ## 功能
 
@@ -81,7 +85,7 @@ python3 scripts/package.py
 
 ```sh
 MOEJS_HOST_DIR=/path/to/MB sh scripts/test-desktop-runtime.sh
-python3 scripts/test-mobile-runtime.py --mb /path/to/MB
+python3 scripts/test-mobile-runtime.py --mb /path/to/MB-worktrees/ios --ref HEAD --android-mb /path/to/MB-worktrees/android --android-ref HEAD
 ```
 
 桌面检查需要与山海 `go.mod` 匹配的 Go；移动检查需要 Python 3、Clang 及本地山海的 `main` 引用。可选密码运算回归使用 `MOEJS_HOST_DIR` 环境变量，`go` 必须指向项目要求的工具链。

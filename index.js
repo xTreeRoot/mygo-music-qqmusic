@@ -4,11 +4,14 @@ import { decodeQR } from './qr.js';
 import { wechatRandom, wechatCookieFetch } from './wechat-host.js';
 import { decodeUTF8 } from './utf8.js';
 import { createLoginTask } from './login-task.js';
+import { createVideo } from './video.js';
 
 const API = "https://u.y.qq.com/cgi-bin/musicu.fcg";
 const headers = { "Content-Type": "application/json", "Referer": "https://y.qq.com/", "User-Agent": "Mozilla/5.0" };
 const pageSize = 20;
 const searchPages = new Map();
+
+export const video = createVideo({ rpc, keepAlive: qqKeepAlive, fail });
 
 function fail(code, message) {
   const error = new Error(message);

@@ -3,6 +3,8 @@ import argparse,base64,ctypes,hashlib,json,pathlib,re,subprocess,tempfile,urllib
 parser=argparse.ArgumentParser(description='Run the release bundle in MB iOS/Android native QuickJS without touching apps or devices.')
 parser.add_argument('--mb',required=True,type=pathlib.Path,help='Read-only local MB repository containing the shared main sources')
 parser.add_argument('--ref',default='main',help='Verified shared MB source revision')
+parser.add_argument('--android-mb',type=pathlib.Path,help='Read-only Android worktree (defaults to --mb)')
+parser.add_argument('--android-ref',help='Android source revision (defaults to --ref)')
 options=parser.parse_args()
 plugin=pathlib.Path(__file__).resolve().parent.parent
 workspace=tempfile.TemporaryDirectory(prefix='qqmusic-native-')
@@ -10,16 +12,18 @@ root=pathlib.Path(workspace.name)
 subprocess.run(['node','--input-type=module','-e',"import QRCode from 'qrcode'; import {writeFileSync} from 'node:fs'; writeFileSync(process.argv[1],await QRCode.toBuffer('https://open.weixin.qq.com/connect/confirm?uuid=fixture'));",str(root/'login.png')],cwd=plugin,check=True)
 png=(root/'login.png').read_bytes()
 for platform in ['ios','android']:
- paths=subprocess.check_output(['git','ls-tree','-r','--name-only',options.ref,'ios/Sources/MBJavaScript'],cwd=options.mb,text=True).splitlines()
+ host_repo=options.android_mb if platform=='android' and options.android_mb else options.mb
+ host_ref=options.android_ref if platform=='android' and options.android_ref else options.ref
+ paths=subprocess.check_output(['git','ls-tree','-r','--name-only',host_ref,'ios/Sources/MBJavaScript'],cwd=host_repo,text=True).splitlines()
  paths+=['ios/Sources/MBFoundation/Resources/PluginBootstrap.js']
  for name in paths:
   target=root/'runtime'/platform/name
   target.parent.mkdir(parents=True,exist_ok=True)
-  target.write_bytes(subprocess.check_output(['git','show',options.ref+':'+name],cwd=options.mb))
+  target.write_bytes(subprocess.check_output(['git','show',host_ref+':'+name],cwd=host_repo))
  directory=root/'runtime'/platform/'ios/Sources/MBJavaScript'
  command=['clang','-shared','-fPIC','-O2','-DCONFIG_VERSION="2026-06-04"','-I'+str(directory/'include'),str(directory/'MBJavaScript.c')]+[str(directory/'vendor'/name) for name in ['quickjs.c','dtoa.c','libregexp.c','libunicode.c','cutils.c']]+['-o',str(root/'runtime'/(platform+'.dylib'))]
  subprocess.run(command,check=True,capture_output=True)
- print('Snapshot',platform,subprocess.check_output(['git','rev-parse',options.ref],cwd=options.mb,text=True).strip())
+ print('Snapshot',platform,subprocess.check_output(['git','rev-parse',host_ref],cwd=host_repo,text=True).strip())
 lyric='[00:01.00]中文歌词🎵'
 large_qrc=re.search(r"const qingtian = '([0-9A-F]+)'",(plugin/'qrc.test.mjs').read_text()).group(1)
 qrc=re.search(r"const lrc = '([0-9A-F]+)'",(plugin/'qrc.test.mjs').read_text()).group(1)
@@ -38,7 +42,7 @@ class Runtime:
   self.libc=ctypes.CDLL(None);self.libc.strdup.argtypes=[ctypes.c_char_p];self.libc.strdup.restype=ctypes.c_void_p
   self.pointer=self.lib.mbjs_create(self.callback,None,256<<20)
   bootstrap=(root/'runtime'/platform/'ios/Sources/MBFoundation/Resources/PluginBootstrap.js').read_text()
-  if platform=='android':bootstrap=bootstrap.replace('platform: "ios", arch: "arm64"','platform: "android", arch: "arm64", capabilities: Object.freeze({ webSignInHTML: true }), oauthSignIn: options => request({ kind: "oauthSignIn", options })')
+  if platform=='android':bootstrap=bootstrap.replace('platform: "ios", arch: "arm64"','platform: "android", arch: "arm64", oauthSignIn: options => request({ kind: "oauthSignIn", options })')
   self.finish(self.lib.mbjs_evaluate(self.pointer,bootstrap.encode(),b'host.js',0,100))
   self.finish(self.lib.mbjs_evaluate(self.pointer,(plugin/'dist/index.js').read_bytes(),b'plugin.js',1,500))
  def text(self,name):
@@ -90,7 +94,10 @@ class Runtime:
    elif method=='GetLoginUserInfo':d={'info':{'nick':'测试账号','headurl':'http://qpic.y.qq.com/avatar.jpg'}}
    elif method=='DoSearchForQQMusicDesktop':
     page=param['page_num'];d={'body':{'song':{'list':[{'mid':'song'+str(page),'title':'歌曲'+str(page),'interval':123,'album':{'mid':'album','name':'专辑','albumPic':'//qpic.y.qq.com/album.jpg?size=300'},'singer':[{'mid':'artist','name':'歌手','singerPic':'http://y.gtimg.cn/custom-artist.jpg'}]}]}},'meta':{'sum':40}}
-   elif method=='get_song_detail_yqq':d={'track_info':{'mid':param['song_mid'],'file':{'media_mid':'fixture-media'}}}
+   elif method=='get_song_detail_yqq':d={'track_info':{'mid':param['song_mid'],'file':{'media_mid':'fixture-media'},'mv':{'vid':'mv1'} if param['song_mid']!='noMV' else {}}}
+   elif method=='GetMvUrls':
+    assert param['vids']==['mv1']
+    d={'mv1':{'mp4':[{'code':0,'format':264,'filetype':30,'freeflow_url':['http://mv.music.tc.qq.com/fixture.mp4?key=%2F']}]}}
    elif method in ['UrlGetVkey','CgiGetVkey']:d={'sip':['https://isure.stream.qqmusic.qq.com/'],'midurlinfo':[{'songmid':'song1','purl':'fixture.mp3'}]}
    else:raise ValueError('Unexpected API '+method)
    data={'code':0,('req_0' if 'req_0' in req else 'req'):{'code':0,'data':d}}
@@ -121,6 +128,11 @@ for platform in ['ios','android']:
   long=r.call('lyrics',{'id':'long-qrc'});assert len(long['lines'])>20 and any(line.get('words') for line in long['lines'])
   assert '[00:' in r.call('decodeQRC',qrc)
   audio=r.call('stream',{'id':'song1','quality':'standard'});assert audio['type']=='mp3' and audio['url'].endswith('fixture.mp3')
+  mv=r.call('video',{'id':'song1','quality':'auto'});assert mv['type']=='mp4' and mv['url']=='https://mv.music.tc.qq.com/fixture.mp4?key=%2F'
+  count=len(r.requests)
+  try:r.call('video',{'id':'noMV'});raise AssertionError('Song without MV succeeded')
+  except RuntimeError as error:assert 'MV' in str(error)
+  assert len(r.requests)==count+1
   profile=r.call('signIn');assert profile['imageUrl']=='https://qpic.y.qq.com/avatar.jpg';assert profile['id']=='1152921504606846976' and any(p.get('qr') for p in r.prompts)
   count=len(r.requests);r.call('signOut');assert r.call('account') is None and len(r.requests)==count
   assert r.storage['qqmusic.auth.v1']['musicid']==profile['id']
@@ -130,5 +142,5 @@ for platform in ['ios','android']:
   qq=r.call('signIn');assert qq['id']=='12345' and r.storage['qqmusic.auth.v1']['loginType']==2 and any('QQ' in p.get('text','') and p.get('qr') for p in r.prompts)
   r.method='wechat';r.prompts=[];wechat=r.call('signIn')
   assert wechat['id']==previous['musicid'] and r.storage['qqmusic.auth.v1']['loginType']==1 and any('微信' in p.get('text','') and p.get('qr') for p in r.prompts)
-  print('PASS',platform,'native QuickJS: bundle/search/paging/HTTPS artwork/UTF-8/QRC/audio/QQ+WeChat QR/provider switching/retained-session reuse')
+  print('PASS',platform,'native QuickJS: bundle/song MV/no MV/HTTPS media/search/paging/HTTPS artwork/UTF-8/QRC/audio/QQ+WeChat QR/provider switching/retained-session reuse')
  finally:r.close()

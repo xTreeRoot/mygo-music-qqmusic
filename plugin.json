@@ -1,7 +1,7 @@
 {
   "id": "qqmusic",
   "name": "QQ Music",
-  "version": "0.3.13",
+  "version": "0.3.14",
   "minAppVersion": "0.1.20",
   "main": "dist/index.js",
   "playback": "stream",
@@ -20,7 +20,9 @@
       "y.gtimg.cn",
       "*.qqmusic.qq.com",
       "music-file.y.qq.com",
-      "qpic.y.qq.com"
+      "qpic.y.qq.com",
+      "mv.music.tc.qq.com",
+      "mv6.music.tc.qq.com"
     ]
   },
   "settings": [
